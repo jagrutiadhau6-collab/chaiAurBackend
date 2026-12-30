@@ -4,6 +4,25 @@ import { User } from "../models/user.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 
+const generateAccessAndRefreshToken=async(userId)=>
+{
+    try {
+        await User.findById(userId)
+      const acessToken=  user.generateAccessToken()
+      const refreshToken=  user.generateRefreshToken()
+
+
+      user.refreshToken=refreshToken
+    await  user.save({validateBeforeSave:false})
+
+    return{accessToken,refreshToken}
+
+
+    } catch (error) {
+         throw new ApiError(500,"something went wrong while generating refresh and acess token")
+    }
+}
+
 
 const registerUser=asyncHandler( async(req,res)=>{
     //get detail from frontend
@@ -93,4 +112,78 @@ if(!avatar){
 
 
 
+const loginUser=asyncHandler(async(req,res)=>{
+ //req.body madhun data ghyayacha
+//  username orr email
+//find the user
+//check password
+// access and refresh token jr password correct asla tr
+// send them into cookies
+//respose sucessfully login zal
+
+const {username,email,password}=req.body
+
+if(!username ||!email){
+    throw new ApiError(400,"username or email is required")
+}
+
+const user=await User.findOne({
+    $or:[{username},{email}]
+ })
+
+ if(!user){
+    throw new ApiError(404,"user dose not exixts")
+ }
+
+const isPasswordValid= await user.isPasswordCorrect(password)
+
+if(!isPasswordValid){
+    throw new ApiError(404,"Invalid user credentilas"
+    )
+}
+
+const {acessToken,refreshToken}=await generateAccessAndRefreshToken(user._id)
+const loggedInUser=await User.findById(user._id).
+select("-password -refreshToken")
+
+
+const options={
+    httpOnly:true,
+    secure:true
+}
+
+return res.
+status(200).cookie("accessToken",accessToken,options).
+cookie("refreshToken",refreshToken,options).json(
+    new ApiResponse(200,
+        {
+           user:loggedInUser,acessToken,
+           refreshToken
+        },
+        "User Logged In Sucessfully"
+    )
+)
+
+})
+
+
+const logOutUser=asyncHandler(async(req,res)=>{
+    User.findByIdAndUpdate(
+        req.user._id,
+        {
+            $set:{
+                refreshToken:undefined
+            }
+        },{
+            new:true
+        }
+    )
+})
+
+
+
+
+
+export{loginUser}
 export {registerUser}
+export{logOutUser}
