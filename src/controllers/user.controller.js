@@ -259,6 +259,50 @@ await User.findByIdAndUpdate(
 })
 
 
+const getUserChannelProfile=asyncHandler(async(req,res)=>{
+   
+
+ const{username} =  req.params
+ if(!username?.trim()){
+    throw new ApiError(400,"username is missing")
+ }
+
+const channel=await User.aggregate([
+{
+    $match:{
+        username:username?.toLowerCase()
+    }
+},{
+    $lookup:{
+        from:"subscriptions",
+        localfield:"_id",
+        foreingfield:"channel",
+        as:"subscriber"
+    }
+},{
+    $lookup:{
+        from:"subscriptions",
+         localfield:"_id",
+          foreingfield:"subscriber",
+          as:"subscribedTo"
+
+    }
+},{
+    $addFields:{
+        subscriberCount:{
+            $size:"subscribers"
+        },
+        channelsSubscribedToCount:{
+            $size:"subscribedTo"
+        }
+    }
+}
+
+ ])
+
+})
+
+
 export{loginUser}
 export {registerUser}
 export{logOutUser}
@@ -266,3 +310,4 @@ export{changeCurrentUserPassword}
 export {getCurrentUser}
 export{updateAccountDetails}
 export{updateUserAvatar}
+export{getUserChannelProfile}
